@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gaming al Día - Autorizar Drive</title>
+
+  <style>
+    body {
+      background: #0e1520;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      max-width: 850px;
+      margin: 70px auto;
+      padding: 25px;
+    }
+
+    h1 { color: #38bdf8; }
+    h2 { color: #a3e635; }
+
+    button {
+      background: #a3e635;
+      color: #0e1520;
+      padding: 15px 25px;
+      border: none;
+      border-radius: 8px;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    pre {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>Gaming al Día</h1>
+  <h2>Autorización de carpetas de Google Drive</h2>
+
+  <p>Selecciona las carpetas que utilizará
+     el sistema de automatización.</p>
+
+  <button id="authorize" onclick="authorize()" disabled>
+    Autorizar carpetas
+  </button>
+
+  <pre id="result">Cargando Google Picker...</pre>
+
+  <script>
+    const CLIENT_ID = "559798777270-d0fcfv4v1kkng5ugqqllkpsm7fpbch1j.apps.googleusercontent.com";
+    const API_KEY = "AIzaSyCUSOuX_N2xjrbC6NU0duOQn6yvH0x_YS8";
+    const APP_ID = "559798777270";
+
+    const SCOPE =
+      "https://www.googleapis.com/auth/drive.file";
+
+    let tokenClient;
+    let pickerReady = false;
+    let gisReady = false;
+
+    function enableButton() {
+      if (pickerReady && gisReady) {
+        document.getElementById("authorize").disabled = false;
+        document.getElementById("result").textContent =
+          "Preparado para seleccionar carpetas.";
+      }
+    }
+
+    function gapiLoaded() {
+      gapi.load("picker", () => {
+        pickerReady = true;
+        enableButton();
+      });
+    }
+
+    function gisLoaded() {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPE,
+        callback: (response) => {
+          if (response.error) {
+            document.getElementById("result").textContent =
+              "Error OAuth: " + response.error;
+            return;
+          }
+          createPicker(response.access_token);
+        }
+      });
+
+      gisReady = true;
+      enableButton();
+    }
+
+    function authorize() {
+      tokenClient.requestAccessToken({
+        prompt: "consent"
+      });
+    }
+
+    function createPicker(accessToken) {
+      const view = new google.picker.DocsView(
+        google.picker.ViewId.FOLDERS
+      );
+
+      view.setIncludeFolders(true);
+      view.setSelectFolderEnabled(true);
+      view.setMimeTypes(
+        "application/vnd.google-apps.folder"
+      );
+
+      const picker = new google.picker.PickerBuilder()
+        .setAppId(APP_ID)
+        .setDeveloperKey(API_KEY)
+        .setOAuthToken(accessToken)
+        .setOrigin(window.location.origin)
+        .addView(view)
+        .enableFeature(
+          google.picker.Feature.MULTISELECT_ENABLED
+        )
+        .setCallback(pickerCallback)
+        .build();
+
+      picker.setVisible(true);
+    }
+
+    function pickerCallback(data) {
+      if (data.action === google.picker.Action.PICKED) {
+        const folders = data.docs.map(doc => ({
+          nombre: doc.name,
+          id: doc.id
+        }));
+
+        document.getElementById("result").textContent +=
+          "\n\nCarpetas seleccionadas:\n" +
+          JSON.stringify(folders, null, 2);
+      }
+
+      if (data.action === google.picker.Action.CANCEL) {
+        document.getElementById("result").textContent +=
+          "\nSelección cancelada.";
+      }
+    }
+  </script>
+
+  <script async defer
+    src="https://apis.google.com/js/api.js"
+    onload="gapiLoaded()">
+  </script>
+
+  <script async defer
+    src="https://accounts.google.com/gsi/client"
+    onload="gisLoaded()">
+  </script>
+
+</body>
+</html>
